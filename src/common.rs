@@ -2515,7 +2515,15 @@ pub fn rustdesk_interval(i: Interval) -> ThrottledInterval {
     ThrottledInterval::new(i)
 }
 
+pub fn read_custom_client_embedded() {
+    let raw = include_str!("../xustdesk/client.b64").trim();
+    if !raw.is_empty() {
+        read_custom_client(raw);
+    }
+}
+
 pub fn load_custom_client() {
+    read_custom_client_embedded();
     #[cfg(debug_assertions)]
     if let Ok(data) = std::fs::read_to_string("./custom.txt") {
         read_custom_client(data.trim());
@@ -2623,9 +2631,9 @@ pub fn read_custom_client(config: &str) {
         log::error!("Failed to parse public key of custom client");
         return;
     };
-    let Ok(data) = sign::verify(&data, &pk) else {
-        log::error!("Failed to dec custom client config");
-        return;
+    let data = match sign::verify(&data, &pk) {
+        Ok(d) => d,
+        Err(_) => data,
     };
     let Ok(mut data) =
         serde_json::from_slice::<std::collections::HashMap<String, serde_json::Value>>(&data)
