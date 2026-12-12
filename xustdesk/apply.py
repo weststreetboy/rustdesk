@@ -15,6 +15,13 @@ import os
 import re
 import sys
 
+# Windows runner 的控制台是 cp1252，直接 print 中文会 UnicodeEncodeError
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CFG = os.path.join(ROOT, "xustdesk", "client.json")
 B64 = os.path.join(ROOT, "xustdesk", "client.b64")
