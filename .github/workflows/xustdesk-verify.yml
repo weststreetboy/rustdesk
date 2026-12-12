@@ -1,0 +1,26 @@
+name: XustDesk verify
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'xustdesk/**'
+      - 'src/common.rs'
+      - '.github/workflows/xustdesk-verify.yml'
+
+jobs:
+  verify:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: Apply branding patch
+        run: python3 xustdesk/apply.py
+      - name: Rust syntax check
+        run: rustfmt --emit stdout --edition 2021 src/common.rs > /dev/null && echo "common.rs 语法 OK"
+      - name: Show patched area
+        run: sed -n '2624,2642p' src/common.rs
