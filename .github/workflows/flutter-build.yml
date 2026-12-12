@@ -239,6 +239,10 @@ jobs:
         with:
           version: ${{ env.LLVM_VERSION }}
 
+      - name: Install unzip (windows)
+        if: runner.os == 'Windows'
+        # GitHub Windows 镜像不再自带 unzip，subosito/flutter-action 的 setup.sh 会直接失败
+        run: choco install unzip -y --no-progress
       - name: Install flutter
         id: flutter
         # arm64 builds with FLUTTER_WINDOWS_ARM_VERSION (>=3.44); x64 stays on FLUTTER_VERSION.
