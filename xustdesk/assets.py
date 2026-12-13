@@ -275,9 +275,82 @@ def do_splash():
     print(f"[+] android launch_image + launch_background（light={light} dark={dark}）")
 
 
+LAUNCH_THEME_V31 = """<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12+：系统 SplashScreen 接管第一帧，这里指定品牌底色与图标 -->
+    <style name="LaunchTheme" parent="@android:style/Theme.%s.NoTitleBar">
+        <item name="android:windowSplashScreenBackground">@color/launch_bg</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/launch_bg</item>
+        <item name="android:windowBackground">@drawable/launch_background</item>
+    </style>
+</resources>
+"""
+
+
+def hex_components(h):
+    h = h.lstrip("#")
+    return f'{{"alpha":"1.000","blue":"0x{h[4:6].upper()}","green":"0x{h[2:4].upper()}","red":"0x{h[0:2].upper()}"}}'
+
+
+def do_launch_theme():
+    """Android 12+ SplashScreen 与 iOS LaunchScreen 背景色统一成品牌色（带深色变体）。"""
+    c = read_colors()
+    light = c.get("light") or "#EFEFF2"
+    dark = c.get("dark") or "#18191E"
+    res = p("flutter/android/app/src/main/res")
+
+    for d, parent in (("values-v31", "Light"), ("values-night-v31", "Black")):
+        d_dir = os.path.join(res, d)
+        os.makedirs(d_dir, exist_ok=True)
+        path = os.path.join(d_dir, "styles.xml")
+        open(path, "w", encoding="utf-8", newline="\n").write(LAUNCH_THEME_V31 % parent)
+    print("[+] android values-v31/values-night-v31 SplashScreen 主题")
+
+    # iOS：LaunchBackground colorset（universal + dark），storyboard 引用这个命名色
+    cs_dir = p("flutter/ios/Runner/Assets.xcassets/LaunchBackground.colorset")
+    os.makedirs(cs_dir, exist_ok=True)
+    colorset = {
+        "colors": [
+            {"color": {"color-space": "srgb", "components": json.loads(hex_components(light))},
+             "idiom": "universal"},
+            {"appearances": [{"appearance": "luminosity", "value": "dark"}],
+             "color": {"color-space": "srgb", "components": json.loads(hex_components(dark))},
+             "idiom": "universal"},
+        ],
+        "info": {"author": "xcode", "version": 1},
+    }
+    open(os.path.join(cs_dir, "Contents.json"), "w", encoding="utf-8", newline="\n").write(
+        json.dumps(colorset, indent=2, ensure_ascii=False) + "\n")
+
+    sb = p("flutter/ios/Runner/Base.lproj/LaunchScreen.storyboard")
+    if not os.path.isfile(sb):
+        print("[i] 没有 LaunchScreen.storyboard，跳过 iOS 背景色")
+        return
+    txt = open(sb, encoding="utf-8").read()
+    orig = txt
+    txt = txt.replace('<color key="backgroundColor" systemColor="systemBackgroundColor"/>',
+                      '<color key="backgroundColor" name="LaunchBackground"/>')
+    import re
+    r, g, b = (int(light.lstrip("#")[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    txt = re.sub(
+        r'<systemColor name="systemBackgroundColor">[\s\S]*?</systemColor>',
+        '<namedColor name="LaunchBackground">\n'
+        f'            <color red="{r:.3f}" green="{g:.3f}" blue="{b:.3f}" alpha="1" '
+        'colorSpace="custom" customColorSpace="sRGB"/>\n'
+        '        </namedColor>',
+        txt, count=1)
+    if txt != orig:
+        open(sb, "w", encoding="utf-8", newline="\n").write(txt)
+        print(f"[+] ios LaunchScreen 背景 -> LaunchBackground ({light} / {dark})")
+    else:
+        print("[i] LaunchScreen 已经是 LaunchBackground，跳过")
+
+
 if __name__ == "__main__":
     do_icons()
     do_logo()
     do_colors()
     do_splash()
+    do_launch_theme()
     print("[xustdesk] 资源定制完成")
