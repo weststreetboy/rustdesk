@@ -165,31 +165,29 @@ def do_colors():
     me = c.get("me") or "#21790B"
     path = p("flutter/lib/common.dart")
     txt = open(path, encoding="utf-8").read()
-    orig = txt
-    txt = txt.replace("static const Color grayBg = Color(0xFFEFEFF2);",
-                      f"static const Color grayBg = Color({hex2rgba(light, 'FF')});")
-    txt = txt.replace("static const Color accent = Color(0xFF0071FF);",
-                      f"static const Color accent = Color({hex2rgba(accent, 'FF')});")
-    txt = txt.replace("static const Color accent50 = Color(0x770071FF);",
-                      f"static const Color accent50 = Color({hex2rgba(accent, '77')});")
-    txt = txt.replace("static const Color accent80 = Color(0xAA0071FF);",
-                      f"static const Color accent80 = Color({hex2rgba(accent, 'AA')});")
-    txt = txt.replace("static const Color cmIdColor = Color(0xFF21790B);",
-                      f"static const Color cmIdColor = Color({hex2rgba(me, 'FF')});")
-    # 深色背景：MyTheme 里用 canvasColor，另有 dark 主题的 scaffold 背景
-    txt = txt.replace("static const Color canvasColor = Color(0xFF212121);",
-                      f"static const Color canvasColor = Color({hex2rgba(dark, 'FF')});")
-    if txt == orig:
+    import re
+    # 按常量名替换，不依赖原来的字面值 —— 否则第二次构建（颜色已改过）会静默失效
+    targets = [("grayBg", light, "FF"), ("accent", accent, "FF"), ("accent50", accent, "77"),
+               ("accent80", accent, "AA"), ("cmIdColor", me, "FF"), ("canvasColor", dark, "FF")]
+    hit = 0
+    for name, color, alpha in targets:
+        new = hex2rgba(color, alpha)
+        txt, n = re.subn(r"(static const Color %s = Color\()0x[0-9a-fA-F]{8}(\);)" % name,
+                         lambda m: m.group(1) + new + m.group(2), txt)
+        hit += n
+    if not hit:
         print("[i] 主题色替换没命中（源码常量可能已变），跳过")
         return
     open(path, "w", encoding="utf-8", newline="\n").write(txt)
     print(f"[+] common.dart 主题色 accent={accent} light={light} dark={dark} me={me}")
 
-    # Android 自适应图标背景色跟着主色走
-    colors_xml = p("flutter/android/app/src/main/res/values/colors.xml")
-    if os.path.isfile(colors_xml):
+    # Android 自适应图标背景色跟着主色走（DSM 版模板里它可能在 colors.xml 或独立文件）
+    import re
+    for colors_xml in (p("flutter/android/app/src/main/res/values/colors.xml"),
+                       p("flutter/android/app/src/main/res/values/ic_launcher_background.xml")):
+        if not os.path.isfile(colors_xml):
+            continue
         t = open(colors_xml, encoding="utf-8").read()
-        import re
         t2 = re.sub(r'(<color name="ic_launcher_background">)[^<]*(</color>)',
                     lambda m: m.group(1) + accent + m.group(2), t)
         if t2 != t:
@@ -197,8 +195,89 @@ def do_colors():
             print("[+] android ic_launcher_background ->", accent)
 
 
+def read_colors():
+    src = os.path.join(BRAND, "colors.json")
+    if os.path.isfile(src):
+        try:
+            return json.load(open(src, encoding="utf-8"))
+        except Exception:
+            pass
+    return {}
+
+
+def contain(img, box):
+    """等比缩进 box，居中放透明画布。"""
+    ratio = min(box[0] / img.size[0], box[1] / img.size[1])
+    w, h = max(1, int(img.size[0] * ratio)), max(1, int(img.size[1] * ratio))
+    out = Image.new("RGBA", box, (0, 0, 0, 0))
+    out.paste(img.resize((w, h), Image.LANCZOS), ((box[0] - w) // 2, (box[1] - h) // 2))
+    return out
+
+
+LAUNCH_BG_XML = """<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/launch_bg" />
+    <item>
+        <bitmap
+            android:gravity="center"
+            android:src="@mipmap/launch_image" />
+    </item>
+</layer-list>
+"""
+
+
+def do_splash():
+    """启动图：iOS LaunchImage（1x/2x/3x）+ Android launch_background。
+
+    优先用 branding/splash.png，没有就用 branding/icon.png。
+    背景色取 colors.json 的 light / dark（深色模式走 values-night）。
+    """
+    icon = os.path.join(BRAND, "icon.png")
+    splash = os.path.join(BRAND, "splash.png")
+    src = splash if os.path.isfile(splash) else icon
+    if not os.path.isfile(src):
+        print("[i] 没有 splash.png / icon.png，跳过启动图")
+        return
+    base = Image.open(src).convert("RGBA")
+    c = read_colors()
+    light = c.get("light") or "#EFEFF2"
+    dark = c.get("dark") or "#18191E"
+
+    # iOS：storyboard 里 imageView 是 contentMode=center，按点尺寸出 1x/2x/3x
+    ios = p("flutter/ios/Runner/Assets.xcassets/LaunchImage.imageset")
+    for fn, px in (("LaunchImage.png", 128), ("LaunchImage@2x.png", 256), ("LaunchImage@3x.png", 384)):
+        contain(base, (px, px)).save(os.path.join(ios, fn), "PNG", optimize=True)
+    print(f"[+] ios LaunchImage 128/256/384pt-image（源 {os.path.basename(src)}）")
+
+    # Android：mipmap 五档 128dp 居中图 + 两个 launch_background + 背景色
+    res = p("flutter/android/app/src/main/res")
+    for d, s in (("mdpi", 128), ("hdpi", 192), ("xhdpi", 256), ("xxhdpi", 384), ("xxxhdpi", 512)):
+        d_dir = os.path.join(res, "mipmap-" + d)
+        os.makedirs(d_dir, exist_ok=True)
+        contain(base, (s, s)).save(os.path.join(d_dir, "launch_image.png"), "PNG", optimize=True)
+    for d in ("drawable", "drawable-v21"):
+        path = os.path.join(res, d, "launch_background.xml")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        open(path, "w", encoding="utf-8", newline="\n").write(LAUNCH_BG_XML)
+    for d, color in (("values", light), ("values-night", dark)):
+        path = os.path.join(res, d, "colors.xml")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        if os.path.isfile(path):
+            t = open(path, encoding="utf-8").read()
+        else:
+            t = '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n</resources>\n'
+        import re
+        t2 = re.sub(r'\s*<color name="launch_bg">[^<]*</color>\n?', "", t)
+        t2 = t2.replace("</resources>", f'    <color name="launch_bg">{color}</color>\n</resources>')
+        if not t2.endswith("\n"):
+            t2 += "\n"
+        open(path, "w", encoding="utf-8", newline="\n").write(t2)
+    print(f"[+] android launch_image + launch_background（light={light} dark={dark}）")
+
+
 if __name__ == "__main__":
     do_icons()
     do_logo()
     do_colors()
+    do_splash()
     print("[xustdesk] 资源定制完成")
