@@ -26,6 +26,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CFG = os.path.join(ROOT, "xustdesk", "client.json")
 B64 = os.path.join(ROOT, "xustdesk", "client.b64")
 COMMON = os.path.join(ROOT, "src", "common.rs")
+CORE_MAIN = os.path.join(ROOT, "src", "core_main.rs")
 
 
 def die(msg):
@@ -89,11 +90,28 @@ def main():
         open(COMMON, "w", encoding="utf-8", newline="\n").write(src)
         print("[+] src/common.rs 已打补丁")
 
-    # ---- 3. 自检 ----
+    # ---- 3. ui_interface 的 OPTIONS 是启动时的快照，加载完配置必须刷新一次 ----
+    # 否则 api-server 这类经 get_option 读取的值仍是旧快照，客户端会回落到官方 API
+    cm = open(CORE_MAIN, encoding="utf-8").read()
+    if "ui_interface::refresh_options()" not in cm:
+        anchor = '    #[cfg(not(all(target_os = "linux", feature = "drm")))]\n    crate::load_custom_client();\n'
+        if anchor not in cm:
+            die("core_main.rs 里 load_custom_client 调用点没匹配到")
+        cm = cm.replace(
+            anchor,
+            anchor + "    crate::ui_interface::refresh_options();\n",
+            1,
+        )
+        open(CORE_MAIN, "w", encoding="utf-8", newline="\n").write(cm)
+        print("[+] src/core_main.rs 已打补丁（加载后刷新 OPTIONS）")
+
+    # ---- 4. 自检 ----
     chk = open(COMMON, encoding="utf-8").read()
     for need in ("read_custom_client_embedded", "Err(_) => data,", "client.b64"):
         if need not in chk:
             die(f"补丁自检失败，缺少 {need}")
+    if "ui_interface::refresh_options()" not in open(CORE_MAIN, encoding="utf-8").read():
+        die("补丁自检失败：core_main.rs 缺少 refresh_options")
     print("[+] 自检通过")
 
     # ---- 4. 摘要 ----
@@ -102,9 +120,12 @@ def main():
     dflt = cfg.get("default-settings") or {}
     print(f"    应用名: {name}")
     print(f"    默认设置 {len(dflt)} 项 / 锁定设置 {len(over)} 项")
+    merged = dict(cfg)
+    merged.update(over)
     for k in ("custom-rendezvous-server", "key", "api-server", "relay-server"):
-        if cfg.get(k):
-            print(f"    {k}: {cfg[k]}")
+        if merged.get(k):
+            where = "override" if k in over else "top"
+            print(f"    {k} ({where}): {merged[k]}")
 
 
 if __name__ == "__main__":
