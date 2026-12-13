@@ -1,9 +1,5 @@
 {
   "app-name": "XustDesk",
-  "custom-rendezvous-server": "192.168.50.4",
-  "relay-server": "192.168.50.4:21117",
-  "api-server": "http://192.168.50.4:21114",
-  "key": "6EuIEA413LjA3Ev9fququVAn3swIxhSefBwS6hHEWKg=",
   "default-settings": {
     "hide-server-settings": "Y",
     "theme": "system",
@@ -14,6 +10,10 @@
     "remote-printer": "Y"
   },
   "override-settings": {
+    "custom-rendezvous-server": "192.168.50.4",
+    "relay-server": "192.168.50.4:21117",
+    "api-server": "http://192.168.50.4:21114",
+    "key": "6EuIEA413LjA3Ev9fququVAn3swIxhSefBwS6hHEWKg=",
     "hide-server-settings": "Y",
     "allow-auto-update": "N",
     "allow-remote-config-modification": "N",
