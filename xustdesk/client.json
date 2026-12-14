@@ -1,16 +1,12 @@
 {
   "app-name": "XustDesk",
   "default-settings": {
-    "hide-server-settings": "Y",
-    "theme": "system",
-    "lang": "zh-cn"
-  },
-  "override-settings": {
     "custom-rendezvous-server": "192.168.50.4",
     "relay-server": "192.168.50.4:21117",
     "api-server": "http://192.168.50.4:21114",
     "key": "6EuIEA413LjA3Ev9fququVAn3swIxhSefBwS6hHEWKg=",
-    "hide-server-settings": "Y",
+    "lang": "zh-cn",
+    "theme": "system",
     "allow-auto-update": "N",
     "allow-remote-config-modification": "N",
     "allow-hostname-as-id": "N",
@@ -20,11 +16,11 @@
     "enable-file-transfer": "Y",
     "enable-audio": "Y",
     "enable-remote-printer": "Y",
+    "enable-camera": "N",
+    "enable-terminal": "N",
     "enable-tunnel": "N",
     "enable-remote-restart": "N",
     "enable-record-session": "N",
-    "enable-block-input": "N",
-    "enable-terminal": "N",
-    "enable-camera": "N"
+    "enable-block-input": "N"
   }
 }
