@@ -3,11 +3,7 @@
   "default-settings": {
     "hide-server-settings": "Y",
     "theme": "system",
-    "lang": "zh-cn",
-    "enable-file-transfer": "Y",
-    "enable-clipboard": "Y",
-    "enable-audio": "Y",
-    "remote-printer": "Y"
+    "lang": "zh-cn"
   },
   "override-settings": {
     "custom-rendezvous-server": "192.168.50.4",
@@ -17,6 +13,18 @@
     "hide-server-settings": "Y",
     "allow-auto-update": "N",
     "allow-remote-config-modification": "N",
-    "allow-hostname-as-id": "N"
+    "allow-hostname-as-id": "N",
+    "access-mode": "custom",
+    "enable-keyboard": "Y",
+    "enable-clipboard": "Y",
+    "enable-file-transfer": "Y",
+    "enable-audio": "Y",
+    "enable-remote-printer": "Y",
+    "enable-tunnel": "N",
+    "enable-remote-restart": "N",
+    "enable-record-session": "N",
+    "enable-block-input": "N",
+    "enable-terminal": "N",
+    "enable-camera": "N"
   }
 }
